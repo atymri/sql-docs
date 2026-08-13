@@ -1,5 +1,11 @@
 -- we are learning window functions today!
-
+/*
+here we use 4 functions below (untill offset functions)
+1.ROW_NUMBER : shows the row number.
+2.RANK		 : rankes the data (skipps duplicates)
+3.DENSE_RANK : ranks the data (doesnt skip duplicates)
+4.NTILE		 : groups the values.
+*/
 -- row number
 -- note that the "order by" inside the over, is different from general order by
 use TSQLV4;
@@ -105,4 +111,63 @@ from Sales.OrderValues as ov
 
 select ov.orderid, ov.custid, ov.val,
 	RANK() over (partition by ov.custid order by ov.val) as rank
+from Sales.OrderValues as ov
+
+
+-- offset functions
+/*
+we have 4 offset functions
+1.LAG		  : shows the previous value of current column
+2.LEAD		  : shows the next value of current column
+3.FIRST_VALUE 
+4.LAST_VALUE
+*/
+
+-- LAG
+-- gets the last value of current column
+-- first value of LAS is always null
+select ov.orderid, ov.custid, ov.orderdate, ov.val, 
+	LAG(ov.val) over (partition by ov.custid order by ov.orderdate, ov.orderid)
+	as prev
+from Sales.ORderValues as ov
+
+-- LEAD
+-- gets the next value of current column
+-- last value of LEAD is always null
+select ov.orderid, ov.custid, ov.orderdate, ov.val, 
+	LEAD(ov.val) over (partition by ov.custid order by ov.orderdate, ov.orderid)
+	as next
+from Sales.ORderValues as ov
+
+select ov.orderid, ov.custid, ov.orderdate, ov.val,
+	ROW_NUMBER() over (partition by ov.custid order by ov.orderdate, ov.orderid) as rownum,
+	LAG(ov.val) over (partition by ov.custid order by ov.orderdate, ov.orderid) as prev,
+	LEAD(ov.val) over (partition by ov.custid order by ov.orderdate, ov.orderid) as next
+from Sales.ORderValues as ov
+
+-- FIRST_VALUE() & LAST_VALUE()
+-- 
+/*
+this part:
+
+partition by ov.custid order by ov.orderdate, ov.orderid
+		  rows between unbounded preceding and current row
+
+is called partitioning and is one of the most important things that you have to know in sql
+rows between [num] [prediding / following] and [num] [prededing / following]
+preceding: starting from
+following: going to
+
+by default, if you dont specify the 'rows between' clause, it will use the following:
+rows between unbounded preceding and current row
+
+*/
+select ov.orderid, ov.custid, ov.orderdate, ov.val,
+	FIRST_VALUE(ov.val) 
+	over( partition by ov.custid order by ov.orderdate, ov.orderid
+		 rows between current row and unbounded following) as firstval,
+
+	LAST_VALUE(ov.val)
+	over( partition by ov.custid order by ov.orderdate, ov.orderid
+		  rows between current row and 2 following) as lastval 
 from Sales.OrderValues as ov
