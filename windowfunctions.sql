@@ -71,6 +71,26 @@ use TSQLV4;
 select orderid, custid, val, DENSE_RANK() over (order by val) as 'rank'
 from Sales.OrderValues
 
+use TSQLV4;
+select orderid, custid, val, DENSE_RANK() over (order by val) as 'dense rank',
+RANK() over (order by val) as 'rank'
+from Sales.OrderValues
+
+-- finding duplicated values (im bored, really)
+select val, count(*) as c
+from Sales.OrderValues
+group by val
+having count(*) > 1
+
+-- with window functions
+use TSQLV4;
+
+select distinct t.val
+from (
+select orderid, custid, val, COUNT(val) over (partition by val) as 'count'
+from Sales.OrderValues
+) as t
+where t.count > 1
 
 -- this is my favorite, NTILE(n)
 -- this functoin devides the total count of rows to 'n'
