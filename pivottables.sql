@@ -100,6 +100,11 @@ values
 	(50074, '20160912', 7, 'B', 36),
 	(50075, '20160925', 8, 'A', 19);
 
+
+insert into dbo.Orders
+values 	(60075, '20160925', 8, 'Z', 19);
+
+
 select o.*
 from dbo.Orders as o;
 
@@ -140,6 +145,7 @@ from dbo.OrdersPivot as op
 -- now we are gonna use the actual TSQL pivot here.
 -- in pivot, having an drived table is nessocary
 
+use TSQLV4;
 select empid, a, b, c, d
 from
 	(select o.empid, o.custid, o.qty
@@ -149,3 +155,43 @@ pivot(sum(d.qty) for d.custid in (a, b, c, d)) as p;
 -- here a,b,c,d are custids and have nothing to do with syntax
 -- change them to something else and see it yourself.
 -- this syntax generates something liek our view, internally.
+
+alter view dbo.OrdersPivot with encryption, schemabinding
+as
+select p.empname, p.a as 'customer A', p.b as 'customer B', p.c as 'customer C', p.d as 'customer D'
+from
+	(select e.firstname + ' ' + e.lastname as empname, o.custid, o.qty
+	from dbo.Orders as o
+	inner join hr.Employees as e
+		on o.empid = e.empid) as d pivot(sum(d.qty) for d.custid in (a, b, c, d)) as p
+
+select *
+from dbo.OrdersPivot
+
+--dynamic pivot
+-- for static pivot we had to know the exact value of certain field
+-- e.g: we had to know each customer id to make those columns, in this case they were through A to D
+-- if we lose these value, for any reason, or if new values gets inserted, we will run into huge problem
+-- thats not the best solution, so this is dynamic pivot:
+
+-- first, we gotta get all the customer values
+declare @fieldStr as nvarchar(max);
+select
+	-- STRING_AGG concats strings with a seperator (',' in this case)
+	@fieldStr = STRING_AGG('[' + Cast(O.custid as nvarchar(127)) + ']', ',') 
+	within group (order by O.custid asc) -- this orders the values inside the row, change it to desc and see it for yourself.
+from (select distinct custid from dbo.Orders) as O	
+
+select @fieldStr
+
+-- now we make the final query
+declare @query as nvarchar(max) = ' select r.empname, ' + @fieldStr + '
+from (
+select e.firstname + ' + ' ' +' + e.lastname as empname, o.custid, o.qty
+from dbo.Orders as o
+	inner join hr.Employees as e
+		on o.empid = e.empid ) as d pivot (sum(d.qty) for d.custid in (' + @fieldStr + ')) as r'
+
+print @query
+
+exec(@query)
